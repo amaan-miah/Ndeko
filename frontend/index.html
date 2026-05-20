@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ndeko — Telecom Field Agent</title>
+    <style>
+      :root {
+        --fg: #111;
+        --muted: #6b7280;
+        --bg: #ffffff;
+        --panel: #f7f7f8;
+        --border: #e5e7eb;
+        --accent: #111;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+        color: var(--fg);
+        background: var(--bg);
+        line-height: 1.5;
+      }
+      header {
+        padding: 32px 40px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      header h1 { margin: 0 0 4px; font-size: 22px; }
+      header p { margin: 0; color: var(--muted); font-size: 14px; }
+      main {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 32px 24px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      select, input {
+        width: 100%;
+        padding: 10px 12px;
+        font-size: 15px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      button {
+        padding: 10px 18px;
+        font-size: 15px;
+        background: var(--accent);
+        color: #fff;
+        border: 0;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      button:disabled { opacity: 0.5; cursor: progress; }
+      .panel {
+        margin-top: 24px;
+        padding: 20px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      .panel h2 { margin: 0 0 8px; font-size: 15px; }
+      .recommendation {
+        white-space: pre-wrap;
+        font-size: 15px;
+      }
+      .meta {
+        margin-top: 12px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      audio { width: 100%; margin-top: 12px; }
+      details { margin-top: 16px; font-size: 14px; }
+      details summary { cursor: pointer; color: var(--muted); }
+      details pre {
+        background: #fff;
+        border: 1px solid var(--border);
+        padding: 12px;
+        border-radius: 6px;
+        overflow: auto;
+        font-size: 12px;
+      }
+      .error { color: #b91c1c; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Ndeko — Telecom Field Agent</h1>
+      <p>Voice-first multi-agent diagnostics for remote telecom sites.</p>
+    </header>
+    <main>
+      <div class="row">
+        <div>
+          <label for="site">Site</label>
+          <select id="site"><option>Loading sites...</option></select>
+        </div>
+        <div>
+          <label for="load">Current load (kW)</label>
+          <input id="load" type="number" step="0.1" value="17.5" />
+        </div>
+      </div>
+      <button id="run">Run Diagnosis</button>
+      <div id="status" class="meta"></div>
+
+      <div id="result" class="panel" style="display:none;">
+        <h2>Recommendation</h2>
+        <div id="recommendation" class="recommendation"></div>
+        <audio id="audio" controls style="display:none;"></audio>
+
+        <details>
+          <summary>Site context, meter analysis, retrieved SOPs</summary>
+          <pre id="details"></pre>
+        </details>
+      </div>
+    </main>
+
+    <script>
+      const siteSel = document.getElementById("site");
+      const loadInp = document.getElementById("load");
+      const runBtn = document.getElementById("run");
+      const statusEl = document.getElementById("status");
+      const resultEl = document.getElementById("result");
+      const recEl = document.getElementById("recommendation");
+      const detailsEl = document.getElementById("details");
+      const audioEl = document.getElementById("audio");
+
+      async function loadSites() {
+        try {
+          const res = await fetch("/sites");
+          const sites = await res.json();
+          siteSel.innerHTML = "";
+          for (const s of sites) {
+            const opt = document.createElement("option");
+            opt.value = s.site_id;
+            opt.textContent = `${s.site_id} — ${s.name} (${s.location})`;
+            siteSel.appendChild(opt);
+          }
+        } catch (e) {
+          siteSel.innerHTML = "";
+          const opt = document.createElement("option");
+          opt.textContent = "Failed to load sites";
+          siteSel.appendChild(opt);
+        }
+      }
+
+      async function runDiagnosis() {
+        runBtn.disabled = true;
+        statusEl.textContent = "Running diagnosis (this can take 10-20s)...";
+        resultEl.style.display = "none";
+        try {
+          const res = await fetch("/diagnose", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              site_id: siteSel.value,
+              current_load_kw: parseFloat(loadInp.value),
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          recEl.textContent = data.recommendation || "(no recommendation produced)";
+          detailsEl.textContent = JSON.stringify(
+            {
+              site_context: data.site_context,
+              meter_analysis: data.meter_analysis,
+              relevant_sops: data.relevant_sops,
+            },
+            null,
+            2,
+          );
+          if (data.audio_url) {
+            audioEl.src = data.audio_url + "?t=" + Date.now();
+            audioEl.style.display = "block";
+          } else {
+            audioEl.style.display = "none";
+          }
+          resultEl.style.display = "block";
+          statusEl.textContent = "";
+        } catch (e) {
+          statusEl.innerHTML = `<span class="error">Error: ${e.message}</span>`;
+        } finally {
+          runBtn.disabled = false;
+        }
+      }
+
+      runBtn.addEventListener("click", runDiagnosis);
+      loadSites();
+    </script>
+  </body>
+</html>

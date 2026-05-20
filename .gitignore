@@ -1,0 +1,10 @@
+.env
+__pycache__
+*.pyc
+venv/
+.DS_Store
+*.log
+recommendation.mp3
+.idea/
+.vscode/
+*.egg-info/

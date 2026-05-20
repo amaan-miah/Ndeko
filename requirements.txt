@@ -1,0 +1,16 @@
+langchain
+langgraph
+langgraph-checkpoint-mongodb
+langchain-google-genai
+langchain-openai
+langchain-anthropic
+langchain-mongodb
+pymongo
+python-dotenv
+fastapi
+uvicorn
+elevenlabs
+anthropic
+google-generativeai
+httpx
+certifi

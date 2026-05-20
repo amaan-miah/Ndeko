@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip --version)",
+      "Bash(pip3 --version)",
+      "Bash(pip install *)",
+      "Bash(python3 -m pip install -r requirements.txt)",
+      "Bash(python3 -m pip install --user --break-system-packages -r requirements.txt)",
+      "Bash(python3 *)",
+      "Bash(grep -v '^See\\\\|^All support\\\\|^updates\\\\|^https://\\\\|^$')",
+      "Bash(grep -v 'google.generativeai\\\\|^See\\\\|^All support\\\\|^updates\\\\|^https://\\\\|^$\\\\|_bootstrap')"
+    ]
+  }
+}
